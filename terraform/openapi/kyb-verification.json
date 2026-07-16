@@ -1,0 +1,79 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "KYB / Financial Verification API",
+    "version": "1.0.0",
+    "description": "Business registration and bank-deposit revenue verification (mocked internally - no third-party credentials required)."
+  },
+  "paths": {
+    "/business/registration/{tin}": {
+      "get": {
+        "summary": "Verify a business's registration status using its Tax Identification Number.",
+        "operationId": "verifyBusinessRegistration",
+        "parameters": [
+          {
+            "name": "tin",
+            "in": "path",
+            "required": true,
+            "description": "The business's Tax Identification Number, e.g. 12-3456789.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Business registration status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "legalName": { "type": "string" },
+                    "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE", "DISSOLVED"] },
+                    "incorporationDate": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business/revenue-verification": {
+      "post": {
+        "summary": "Reconcile stated annual revenue against verified bank deposits over the trailing 12 months.",
+        "operationId": "verifyRevenue",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "statedAnnualRevenue": { "type": "number", "description": "Revenue the applicant stated on the application." },
+                  "bankDeposits12mo": { "type": "number", "description": "Verified trailing-12-month bank deposit total." }
+                },
+                "required": ["statedAnnualRevenue", "bankDeposits12mo"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Revenue variance analysis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "variancePercentage": { "type": "number" },
+                    "verified": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

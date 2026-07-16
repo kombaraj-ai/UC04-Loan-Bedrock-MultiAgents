@@ -1,0 +1,58 @@
+name: Terraform Apply
+
+# Applies to `dev` automatically on merge to main; `prod` is a manual,
+# separately-triggered dispatch so a production rollout is always a
+# deliberate action, never a side effect of a dev merge.
+#
+# Manual-approval gating for each environment is configured via GitHub
+# repo Settings > Environments > (dev|prod) > required reviewers - this
+# workflow's `environment:` key ties into whatever protection rules are
+# configured there.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - "lambda_src/**"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to apply (dev or prod)"
+        required: true
+        default: "dev"
+        type: choice
+        options: [dev, prod]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  TF_VERSION: "1.15.7"
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'dev' }}
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_GITHUB_OIDC_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: terraform init
+        run: terraform init -backend-config=environments/${{ github.event.inputs.environment || 'dev' }}.backend.hcl -reconfigure
+
+      - name: terraform apply
+        run: terraform apply -var-file=environments/${{ github.event.inputs.environment || 'dev' }}.tfvars -auto-approve

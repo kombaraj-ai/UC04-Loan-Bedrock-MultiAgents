@@ -1,0 +1,58 @@
+SMARTLOAN FUNDING CORP. - INTERNAL LENDING & UNDERWRITING POLICY
+Document ID: POL-2026-CREDIT
+Effective Date: January 1, 2026
+
+1. DEBT SERVICE COVERAGE RATIO (DSCR) STANDARDS
+The Debt Service Coverage Ratio (DSCR) is the primary metric used by the
+Risk & Underwriting agent to evaluate a small business's capacity to service
+its proposed debt obligations. DSCR = Net Operating Income / Annual Debt
+Obligations.
+
+- PREMIUM tier: DSCR >= 1.75. Qualifies for the base interest rate (no risk
+  premium) and the longest available term (84 months).
+- STANDARD tier: DSCR >= 1.25 and < 1.75. Qualifies for a +2.25% risk
+  premium over the base rate and a 60-month term.
+- MANUAL_REVIEW tier: DSCR >= 1.00 and < 1.25. Pricing is withheld and the
+  application must be routed to a human underwriter before any offer is made.
+- REJECTED tier: DSCR < 1.00. Insufficient cash flow coverage; the
+  application is declined absent a compensating factor reviewed by a human
+  underwriter.
+
+2. HIGH-VOLATILITY INDUSTRY SECTORS
+Businesses in Hospitality, Seasonal Agriculture, or Crypto-Asset Services
+must meet a minimum DSCR of 1.40 regardless of the tier thresholds above -
+a DSCR between 1.00 and 1.39 in these sectors is downgraded to
+MANUAL_REVIEW even if it would otherwise qualify for STANDARD.
+
+3. BUSINESS VALIDATION REQUIREMENTS
+All applicants must possess a valid, active corporate registration status,
+confirmed by the KYB / Financial Verification agent via the business's Tax
+Identification Number (TIN).
+- Registration status must return as ACTIVE.
+- Businesses in DISSOLVED or INACTIVE status are ineligible for funding
+  regardless of DSCR.
+
+4. REVENUE VERIFICATION
+The KYB / Financial Verification agent reconciles the applicant's stated
+annual revenue against verified trailing-12-month bank deposits. A variance
+greater than 15% between stated revenue and verified deposits automatically
+downgrades the application to MANUAL_REVIEW, regardless of DSCR.
+
+5. COMPLIANCE & SANCTIONS SCREENING
+Every application must clear sanctions/AML screening via the Compliance &
+Fraud/AML agent before pricing. Any sanctions list match, or a fraud risk
+score of 80 or higher, requires mandatory manual review and pricing must be
+withheld until cleared.
+
+6. LOAN AMOUNT EXPOSURE LIMITS
+- Maximum exposure for first-time borrowers: $250,000.
+- Maximum exposure for returning borrowers with an established repayment
+  history: $1,000,000.
+- Requested amounts above the applicable cap are approved only up to the
+  cap; the excess is not extended.
+
+7. FAIR LENDING (ECOA / REGULATION B)
+No agent may consider, or generate reasoning based on, an applicant's race,
+color, religion, national origin, sex, marital status, age, or receipt of
+public assistance income. All adverse-action explanations must be based
+solely on the objective financial and compliance criteria in this document.

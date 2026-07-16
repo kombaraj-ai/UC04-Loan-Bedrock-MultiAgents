@@ -1,0 +1,49 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Compliance & Fraud/AML Screening API",
+    "version": "1.0.0",
+    "description": "Sanctions/OFAC-style screening and fraud heuristics (mocked internally - no third-party credentials required)."
+  },
+  "paths": {
+    "/compliance/sanctions-screening": {
+      "post": {
+        "summary": "Screen a business and its legal name against sanctions lists and internal fraud heuristics.",
+        "operationId": "screenSanctions",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "legalName": { "type": "string" },
+                  "tin": { "type": "string" }
+                },
+                "required": ["legalName", "tin"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Screening result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "matchFound": { "type": "boolean" },
+                    "matchedList": { "type": "string", "nullable": true },
+                    "fraudRiskScore": { "type": "integer" },
+                    "requiresManualReview": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

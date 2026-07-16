@@ -1,0 +1,243 @@
+I want a real world use case to use AWS Bedrock Agents for Small Scale business loan providing company. I need Bedrock agents which should leverage the below Action Groups tools calling.
+
+Two Schema Options:
+ A) Action Group with OpenAPI Schema
+ B) Action Group with Function Schema
+
+The project should be Agentic AI solution. Multi-Agent Collaboration on Amazon Bedrock allows you to build a team of specialized AI agents. You assign one agent as a supervisor and others as collaborators.
+
+Project should be production grade to solve real world use case to use the power of AWS Bedrock Multi-Agents Agentic AI solution. 
+
+I have asked another LLM but not satisfied with the outcome. I have attached that conversation here in 'Archieve\LOAN-PROJECT-IDEA.md' file. Understand the requirement, it's only for reference, you can enhance it with more agents, best practices, etc etc. Ask me if any queries. All AWS infrastructure  resources should be created vis IaC Terraform v1.15.7. I need resources for 2 vector stores: OpenSearch Serverless and S3 Vectors. I should have parameter to choose any one of it. Provide me the detailed plan first.
+
+******************
+
+Which foundation model should the Bedrock Agents use? The archived draft used Llama 3.2 90B, but Claude models on Bedrock have materially better native tool-use/function-calling reliability, which matters a lot for multi-agent orchestration.
+
+  1. Claude on Bedrock (Recommended)
+     Use Anthropic Claude (e.g. Claude 3.5/Sonnet family) via Bedrock for all agents — best-in-class tool use, reasoning, and multi-agent collaboration support.
+  2. Meta Llama 3.x
+     Keep Llama 3.x Instruct as in the original draft. Cheaper, but weaker structured tool-calling and less mature multi-agent support on Bedrock.
+  3. Mixed
+     Claude for the Supervisor (complex reasoning/routing), a cheaper model (e.g. Llama or Claude Haiku) for simple deterministic collaborators to reduce cost.
+❯ 4. As of now I want to use Amazon Nova model (amazon.nova-lite-v1:0). It should be configurable. Later I will change it to Cluade models. *
+
+
+How many specialized collaborator agents should the system have? The original draft only had 2 (Financial Verifier, Risk/Underwriting). A more realistic production loan pipeline typically needs more specialization.
+
+❯ 1. Expanded 5-agent team (Recommended) *
+     Supervisor + Document Intake/OCR Agent, Financial & Business (KYB) Verification Agent, Risk & Underwriting Agent, Compliance/Fraud-AML Agent, Loan Pricing & Offer Agent. Demonstrates both schema types across multiple realistic domains.
+  2. Minimal 2-agent team
+     Keep close to the original: Supervisor + Financial Verifier (OpenAPI) + Risk/Underwriting (Function). Faster to build, less to maintain.
+  3. Custom
+     I'll describe which specific agents I want in my own words.
+	 
+
+The Financial Verification / Compliance agents call external-style APIs (business registry, bank data, OFAC sanctions). Do you have real third-party accounts (Plaid, Experian, etc.), or should this be a self-contained demo?
+
+❯ 1. Mocked internal APIs (Recommended) *
+     Build realistic mock REST APIs (API Gateway + Lambda) that simulate Plaid/business-registry/OFAC responses. Fully self-contained, no third-party credentials needed, still demonstrates the OpenAPI Action Group pattern end-to-end.
+  2. Real third-party integration
+     Wire the OpenAPI Action Group to actual sandbox APIs (e.g. Plaid sandbox). Requires you to supply API keys/secrets via Secrets Manager.
+	 
+	 
+How should the public-facing API be secured? The archived draft used a fully open (authorization_type = NONE) Lambda Function URL, which the draft itself flagged as not production-grade.
+
+❯ 1. API Gateway + Cognito (Recommended) *
+     Amazon API Gateway (HTTP API) in front of the handler Lambda, secured with a Cognito User Pool authorizer (or API keys for service-to-service). Standard production pattern with throttling, usage plans, and WAF-ready.
+  2. IAM SigV4 Lambda Function URL
+     Keep the Lambda Function URL but set authorization_type = AWS_IAM, requiring SigV4-signed requests. Simpler than API Gateway, no user-pool management.
+  3. API key only (simpler)
+     API Gateway with a simple API key / usage plan — good enough for internal tooling or a portfolio demo, less rigorous than Cognito.
+
+	 
+	 
+***************************
+
+ SmartLoan Agentic Platform — Bedrock Multi-Agent Loan Underwriting System                                                                                    ↑
+
+ntext                                                                                                                                                      ↑
+
+u asked for a production-grade AWS Bedrock Multi-Agent Collaboration solution for a small-business loan lender, demonstrating both Action Group schema type↑ (OpenAPI and Function), fully provisioned via Terraform v1.15.7. You had already explored this idea with another LLM (Archieve/LOAN-PROJECT-IDEA.md) but weren't satisfied — that draft only sketched 2 collaborator agents, never actually wired up Bedrock's native multi-agent collaboration resources (it just described routing narratively), used a model (Llama 3.2 90B) with weak tool-calling fit, exposed the API with authorization_type = NONE, and left the "S3 Vectors vs OpenSearch Serverless" choice, guardrails, persistence, and async handling all unresolved or hand-waved.                                          ↑
+
+ This plan replaces that draft with a genuinely production-shaped design: a 5-collaborator + supervisor agent team, a Terraform-native dual vector-store switc↑, real Bedrock multi-agent collaborator resources (validated against current hashicorp/aws provider behavior, including known provider bugs/workarounds), async request handling suited to multi-agent latency, Cognito-backed API access, and compliance-aware guardrails — organized as modular Terraform so it can be buil↑ and reviewed incrementally.
+                                                                                                                                                              ↑
+ The project directory is currently empty except for the archive reference file, so this is a greenfield build.
+                                                                                                                                                              ↑
+ Confirmed with you already:
+ - Foundation model: Amazon Nova Lite, via a configurable Terraform variable (swappable to Claude later)                                                      ↑
+ - Agent team: expanded 5-collaborator team
+ - External integrations: mocked internally (no real Plaid/Experian/OFAC accounts)                                                                            ↑
+ - Public API auth: API Gateway + Cognito
+ - Vector store: variable-driven choice between S3 Vectors and OpenSearch Serverless                                                                          ↑
+
+ ---                                                                                                                                                          ↑
+ 1. Multi-Agent Architecture
+                                                                                                                                                              ↑
+                               [ Client ]  --(Cognito-authenticated HTTPS)-->
+                                     │                                                                                                                        ↑
+                           ┌─────────────────────┐
+                           │  API Gateway (HTTP)  │  Cognito JWT authorizer                                                                                   ↑
+                           └──────────┬──────────┘
+                                      │                                                                                                                       ↑
+                      ┌───────────────┴────────────────┐
+                      │   Submit Lambda (202 + appId)   │                                                                                                     ↑
+                      │   Status Lambda (GET result)    │
+                      └───────────────┬──────────────────┘                                                                                                    ↑
+                                      │ starts execution
+                           ┌──────────▼───────────┐                                                                                                           ↑
+                           │   Step Functions       │  (async orchestration,
+                           │   state machine        │   avoids API GW 30s cap)                                                                                ↑
+                           └──────────┬───────────┘
+                                      │ invokes (long-running Lambda, up to 15 min)                                                                           ↑
+                           ┌──────────▼───────────┐
+                           │   SUPERVISOR AGENT    │  Amazon Nova Lite (var.foundation_model_id)                                                              ↑
+                           │  "Loan Orchestrator"  │  agent_collaboration = SUPERVISOR
+                           │  + Knowledge Base      │  + Guardrail attached                                                                                   ↑
+                           └──────────┬───────────┘
+              ┌───────────┬──────────┼───────────┬────────────┐                                                                                               ↑
+              ▼           ▼          ▼           ▼            ▼
+      ┌───────────┐ ┌───────────┐ ┌───────────┐ ┌───────────┐ ┌───────────┐                                                                                   ↑
+      │  Document │ │  KYB /    │ │  Risk &   │ │Compliance │ │  Pricing  │
+      │  Intake & │ │ Financial │ │Underwriting│ │& Fraud/   │ │ & Offer   │                                                                                  ↑
+      │    OCR    │ │Verification│ │           │ │   AML     │ │           │
+      ├───────────┤ ├───────────┤ ├───────────┤ ├───────────┤ ├───────────┤                                                                                   ↑
+      │ FUNCTION  │ │  OPENAPI  │ │ FUNCTION  │ │  OPENAPI  │ │ FUNCTION  │
+      │  SCHEMA   │ │  SCHEMA   │ │  SCHEMA   │ │  SCHEMA   │ │  SCHEMA   │                                                                                   ↑
+      │ Textract  │ │ mock KYB  │ │DSCR/credit│ │mock OFAC/ │ │rate/term  │
+      │  Lambda   │ │  Lambda   │ │  Lambda   │ │sanctions  │ │  Lambda   │                                                                                   ↑
+      └───────────┘ └───────────┘ └───────────┘ └───────────┘ └───────────┘
+                                                                                                                                                              ↑
+ ┌───────────────────────┬──────────────────────────────────────────────────────────────────────────┬─────────────────┬────────────────────────────────┐
+ │         Agent         │                                   Role                                   │     Schema      │          Backing tool          │      ↑
+ ├───────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────┼────────────────────────────────┤
+ │ Supervisor            │ Sequences intake → verification → risk → compliance → pricing,           │ n/a (KB +       │ Bedrock Knowledge Base         │      ↑
+ │                       │ synthesizes final recommendation, cites KB policy                        │ Guardrail)      │                                │
+ ├───────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────┼────────────────────────────────┤      ↑
+ │ Document Intake & OCR │ Extracts structured fields (income, deposits, tax ID) from uploaded      │ Function        │ Lambda → Amazon Textract       │
+ │                       │ PDFs/images                                                              │                 │                                │      ↑
+ ├───────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────┼────────────────────────────────┤
+ │ KYB / Financial       │ Verifies business registration status, reconciles bank deposits vs       │ OpenAPI         │ Lambda (mocked                 │      ↑
+ │ Verification          │ stated revenue                                                           │                 │ registry/bank-data logic)      │
+ ├───────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────┼────────────────────────────────┤      ↑
+ │ Risk & Underwriting   │ Computes DSCR, credit-risk tier, applies policy thresholds from KB       │ Function        │ Lambda (deterministic math)    │
+ ├───────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────┼────────────────────────────────┤      ↑
+ │ Compliance &          │ Screens applicant/business against a mock sanctions list, flags fraud    │ OpenAPI         │ Lambda (mocked OFAC/sanctions  │
+ │ Fraud/AML             │ heuristics                                                               │                 │ logic)                         │      ↑
+ ├───────────────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────┼────────────────────────────────┤
+ │ Loan Pricing & Offer  │ Computes interest rate, term, and generates offer terms from risk tier   │ Function        │ Lambda (pricing engine)        │      ↑
+ └───────────────────────┴──────────────────────────────────────────────────────────────────────────┴─────────────────┴────────────────────────────────┘
+                                                                                                                                                              ↑
+ Three agents use Function Schema, two use OpenAPI Schema — deliberately keeping the schema-type demonstration but across a realistic 5-domain pipeline instead of 2.                                                                                                                                                        ↑
+
+ Important correction from validation: Bedrock action groups always invoke a Lambda executor regardless of schema type — an OpenAPI schema only shapes how the↑model formats the call, not a real HTTP hop to a separate service. So the KYB and Compliance agents' Lambdas implement the mocked logic directly (no extra internal API Gateway); this avoids unnecessary infrastructure while still faithfully demonstrating the OpenAPI Action Group pattern.                         ↑
+
+ Native multi-agent wiring (validated resource-level design)                                                                                                  ↑
+
+ - Each collaborator: aws_bedrockagent_agent (DRAFT) → aws_bedrockagent_agent_action_group → aws_bedrockagent_agent_alias (creates a prepared numbered version↑ alias "prod").
+Supervisor: aws_bedrockagent_agent with agent_collaboration = "SUPERVISOR", created with prepare_agent = false initially (a confirmed AWS API rule: a supervisor can't be prepared before it has any collaborators attached).
+ - Supervisor ↔ collaborators: one aws_bedrockagent_agent_collaborator per collaborator, each referencing the collaborator's alias ARN via agent_descriptor { alias_arn = ... }, with collaboration_instruction (singular field name) describing when to invoke it, and relay_conversation_history = "TO_COLLABORATOR" (string enum, not boolean).                                                                                                                                  ↑
+ - Provider pin: hashicorp/aws >= 6.27, < 7.0 — this is the floor where both the collaborator-retry fix (v6.2.0) and the S3 Vectors KB storage backend (v6.27.0) are present. Below this, either multi-collaborator apply races or the S3 Vectors path will fail.                                                             ↑
+ - Versioning strategy: floating "prod" alias for Document Intake/Pricing (low regulatory sensitivity), pinned/reviewed alias versions for Risk & Underwriting and Compliance & Fraud/AML (regulated decisioning — changes should go through review before taking effect).                                                  ↑
+
+ Foundation model                                                                                                                                             ↑
+
+ var.foundation_model_id defaults to us.amazon.nova-lite-v1:0 (cross-region inference profile ID, not the bare amazon.nova-lite-v1:0 model ID — Nova Lite rejects on-demand invocation by bare model ID). Agent IAM roles get bedrock:InvokeModel* on both the inference-profile ARN and the underlying regional foundation-model ARNs it fans out to. The variable is intentionally unconstrained (no amazon.*-only validation) so it can be swapped to a Claude Bedrock mode↑ ID later without a variable-schema change.
+                                                                                                                                                              ↑
+ Guardrails
+                                                                                                                                                              ↑
+ aws_bedrock_guardrail with: PII masking (SSN, bank account/routing numbers), denied topics for prohibited lending factors (race, religion, national origin, etc. — Fair Lending/ECOA alignment), and blocked/profanity filters. Attached to the Supervisor, and separately to the Compliance & Fraud/AML and Pricing & Offer agents, since those two generate consumer-facing decisioning language (adverse-action reasoning, pricing disclosures) and content controls belong closest to the agent producing that content.                                                                                                                         ↑
+
+ ---                                                                                                                                                          ↑
+ 2. Data, Persistence & Async Workflow
+                                                                                                                                                              ↑
+ Multi-agent orchestration across 5 collaborators can easily exceed API Gateway's ~30s integration timeout, so the public API is async by design:
+                                                                                                                                                              ↑
+ - DynamoDB — LoanApplications table: PK applicationId; attributes status (RECEIVED → PROCESSING → DECISIONED), applicant/business info, sessionId, decision payload (DSCR, risk tier, offer terms, adverse-action reasons if rejected), timestamps.                                                                      ↑
+ - DynamoDB — AuditLog table: PK applicationId, SK timestamp#eventType — records each agent's contribution (what tool ran, what it returned) for explainability/compliance audit trail.                                                                                                                       ↑
+ - Step Functions state machine: Submit (validate + write DynamoDB RECEIVED) → Invoke Supervisor Agent (Lambda wrapping bedrock-agent-runtime.invoke_agent, assembling the streamed completion, timeout ~5 min) → Persist Decision (write DynamoDB + AuditLog) → optional Notify (SNS). Bedrock's native multi-agent collaboration handles the actual supervisor→collaborator fan-out internally — Step Functions here is solely for async decoupling from the API's timeout and durable status tracking, not for orchestrating the agents itself.                                                                                            ↑
+ - API Gateway (HTTP API) + Cognito:
+   - POST /applications — validates input, starts the Step Functions execution, returns 202 + applicationId immediately.                                      ↑
+   - GET /applications/{id} — reads DynamoDB, returns current status and (if ready) the decision.
+   - Cognito User Pool with a JWT authorizer on both routes; a User Pool Client for machine-to-machine (client-credentials) calls in addition to human login, since this is meant to be called by an internal loan-officer tool as well as tested directly.
+ - S3 — source documents bucket: applicant uploads (bank statements, tax returns) land here via presigned URL; EventBridge triggers both the Knowledge-Base auto-sync (for policy docs) and, separately, is referenced by the Document Intake Agent's Textract Lambda for applicant-specific files.
+                                                                                                                                                              ↑
+ ---
+ 3. Dual Vector Store (Terraform variable-driven)                                                                                                             ↑
+
+ var.vector_store_type = "S3_VECTORS" (default, cheapest) or "OPENSEARCH_SERVERLESS". Both feed the same single aws_bedrockagent_knowledge_base resource — no duplication — via a conditional storage_configuration block sourced from whichever child module is active.
+                                                                                                                                                              ↑
+ - modules/vectorstore-s3vectors (count = var.vector_store_type == "S3_VECTORS" ? 1 : 0): aws_s3vectors_vector_bucket, aws_s3vectors_index (dimension matched to the Titan/embedding model, cosine distance), aws_s3vectors_vector_bucket_policy. Outputs feed storage_configuration.s3_vectors_configuration { vector_bucket_arn, index_name/index_arn }.
+ - modules/vectorstore-opensearch (count = var.vector_store_type == "OPENSEARCH_SERVERLESS" ? 1 : 0): aws_opensearchserverless_collection (type = "VECTORSEARCH"), two aws_opensearchserverless_security_policy (encryption + network), aws_opensearchserverless_access_policy (data-plane grant to the KB role), plus the vector index itself created via the community opensearch-project/terraform-provider-opensearch provider's opensearch_index resource (the native AWS provider has no index-creation resource — this gap is real and confirmed; it's also how AWS's own reference module aws-ia/terraform-aws-opensearch-serverless handles it).                                                                                                                                                 ↑
+ - modules/knowledge-base builds storage_configuration with a conditional expression pulling from module.vectorstore_s3vectors[0] or module.vectorstore_opensearch[0] depending on the variable — nothing else in the KB resource changes based on the choice.                                    ↑
+
+ Both paths are genuinely new provider surface (S3 Vectors landed in AWS provider v6.24–6.27; OpenSearch Serverless index creation requires the second provide↑) — flagged for a quick doc-check against your actually-pinned provider version at implementation time, not just trusted blind.
+                                                                                                                                                              ↑
+ ---
+ 4. Terraform Project Structure                                                                                                                               ↑
+
+ terraform/                                                                                                                                                   ↑
+   environments/
+     dev.tfvars                                                                                                                                               ↑
+     prod.tfvars
+   backend.tf                 # S3 + DynamoDB remote state (per-env key via -backend-config)                                                                  ↑
+   providers.tf                # aws >= 6.27,<7.0 ; opensearch provider (conditional use)
+   variables.tf                # foundation_model_id, vector_store_type, region, project prefix, etc.                                                         ↑
+   main.tf                      # wires modules together
+   modules/                                                                                                                                                   ↑
+     storage/                  # S3 buckets (source docs, policy docs) + lifecycle/versioning/encryption
+     vectorstore-s3vectors/                                                                                                                                   ↑
+     vectorstore-opensearch/
+     knowledge-base/           # aws_bedrockagent_knowledge_base + data source + auto-sync EventBridge/Lambda                                                 ↑
+     dynamodb/                 # LoanApplications + AuditLog tables
+     guardrails/                # aws_bedrock_guardrail (+ version)                                                                                           ↑
+     bedrock-agent/             # reusable: agent + action_group + alias (used per collaborator + supervisor)
+     lambda-functions/          # per-agent tool Lambdas (intake/textract, kyb-mock, risk, compliance-mock, pricing) + api handlers                           ↑
+     step-functions/            # async orchestration state machine
+     api/                       # API Gateway HTTP API + Cognito User Pool/Client/Authorizer                                                                  ↑
+     iam/                       # shared trust-policy helpers (bedrock.amazonaws.com w/ SourceAccount+SourceArn conditions)
+     observability/             # CloudWatch log groups/dashboards, X-Ray, alarms                                                                             ↑
+ tests/
+   lambda/                     # pytest unit tests for DSCR calc, pricing, compliance mock logic                                                              ↑
+   smoke/                      # end-to-end script: submit sample applications (approve/reject/manual-review paths), poll for decision
+ .github/workflows/                                                                                                                                           ↑
+   terraform-ci.yml            # fmt/validate/plan on PR, checkov/tflint scan
+   terraform-apply.yml         # manual-approval apply on merge to main                                                                                       ↑
+
+ Build order (also the natural implementation milestone order): storage → dynamodb → vector store module (per variable) → knowledge-base → guardrails → lambda-functions (tool Lambdas) → bedrock-agent module instantiated 5× (collaborators) → supervisor (agent_collaboration=SUPERVISOR, prepare_agent=false first) → aws_bedrockagent_agent_collaborator ×5 → supervisor alias → step-functions → api (Cognito + API Gateway + submit/status Lambdas) → observability.          ↑
+
+ ---                                                                                                                                                          ↑
+ 5. Security & Compliance Details
+                                                                                                                                                              ↑
+ - IAM trust policy for every Bedrock agent role: Principal: bedrock.amazonaws.com with Condition { StringEquals: aws:SourceAccount, ArnLike: aws:SourceArn: arn:aws:bedrock:<region>:<account>:agent/* } (wildcarded at the resource segment since the agent doesn't exist yet when the role is created).                ↑
+Each tool Lambda gets its own aws_lambda_permission scoped to source_arn = that Lambda's specific owning agent ARN (not a blanket agent/*), so one agent can't invoke another's tool.
+ - No hard-coded secrets: since integrations are mocked, no external API keys are needed for v1; if real vendors are added later, wire via Secrets Manager, not environment variables.
+ - Cognito-authenticated API only; no authorization_type = NONE anywhere.
+ - Remote Terraform state: S3 bucket + DynamoDB lock table, one state key per environment.
+
+ ---
+ 6. Testing & CI/CD
+
+ - Unit tests (pytest): DSCR/risk-tier calculation, pricing engine, compliance mock logic — pure functions, easy to test in isolation from AWS.
+ - Static/security scanning: terraform validate, tflint, checkov in CI on every PR.
+ - Smoke test: after terraform apply, a script submits 3 representative applications (clear approve, clear reject on DSCR, manual-review boundary case) through the real API and polls /applications/{id} until a decision lands, asserting the expected outcome and that the audit trail has an entry per agent.
+ - CI/CD: GitHub Actions — plan-on-PR, manual-approval apply-on-merge-to-main, separate dev/prod tfvars and state keys.
+
+ ---
+ Verification Plan
+
+ 1. terraform validate + terraform plan clean against both vector_store_type values (validates the conditional module fork doesn't break either way).
+ terraform apply in dev; confirm all 5 collaborator agents show PREPARED status and the supervisor's aws_bedrockagent_agent_collaborator associations are all SOCIATED (via aws bedrock-agent list-agent-collaborators).
+ Run the smoke test script end-to-end against the deployed API (Cognito-authenticated), confirming all three sample scenarios (approve / reject / nual-review) resolve with the correct decision and a populated audit trail.
+ pytest tests/lambda green for all deterministic business-logic Lambdas.
+ Manually inspect one full Bedrock trace (via invoke_agent trace events or CloudWatch) to confirm the supervisor actually delegates to all 5 collaborators in real request rather than answering from its own knowledge.
+
+
+**********************************
+
+
+I need a detailed project resport documentation for this project. I have attached a sample reference report 'Archieve\SAMPLE-Project_Report.docx'. only for reference.  Create detailed project report in similar format for this project in .DOCX format and create a folder 'Docs' & keep the report under that.
+
+
+
+**********
