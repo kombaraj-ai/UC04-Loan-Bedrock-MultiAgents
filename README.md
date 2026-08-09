@@ -55,9 +55,10 @@ terraform init
 terraform apply -var="project_name=smartloan"
 ```
 
-Copy the printed `state_bucket` / `lock_table` values into
+Copy the printed `state_bucket` value into
 `terraform/environments/dev.backend.hcl` (and `prod.backend.hcl` if you'll
-use that environment).
+use that environment). State locking uses S3's native lockfile support
+(Terraform >= 1.10), so no DynamoDB lock table is needed.
 
 ## 2. Deploy
 

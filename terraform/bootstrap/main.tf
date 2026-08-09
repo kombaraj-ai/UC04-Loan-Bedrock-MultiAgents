@@ -1,14 +1,19 @@
-# One-time bootstrap: creates the S3 bucket + DynamoDB lock table used as the
-# remote backend for the main `terraform/` root module. This module keeps its
-# own local state (chicken-and-egg: the backend for the backend can't live in
-# the backend it creates) and is applied exactly once per AWS account/region
-# before `terraform init` is run in the main root module.
+# One-time bootstrap: creates the S3 bucket used as the remote backend for
+# the main `terraform/` root module. This module keeps its own local state
+# (chicken-and-egg: the backend for the backend can't live in the backend it
+# creates) and is applied exactly once per AWS account/region before
+# `terraform init` is run in the main root module.
+#
+# State locking uses S3's native lockfile support (`use_lockfile = true` on
+# the "s3" backend block, terraform/backend.tf) instead of a DynamoDB lock
+# table - available since Terraform 1.10, so no separate lock table is
+# provisioned here.
 #
 # Usage:
 #   cd terraform/bootstrap
 #   terraform init
 #   terraform apply -var="project_name=smartloan"
-#   # then copy the printed values into ../environments/<env>.backend.hcl
+#   # then copy the printed state_bucket value into ../environments/<env>.backend.hcl
 
 terraform {
   required_version = ">= 1.15.7"
@@ -75,21 +80,6 @@ resource "aws_s3_bucket_public_access_block" "tf_state" {
   restrict_public_buckets = true
 }
 
-resource "aws_dynamodb_table" "tf_lock" {
-  name         = "${var.project_name}-tfstate-lock"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "LockID"
-
-  attribute {
-    name = "LockID"
-    type = "S"
-  }
-}
-
 output "state_bucket" {
   value = aws_s3_bucket.tf_state.bucket
-}
-
-output "lock_table" {
-  value = aws_dynamodb_table.tf_lock.name
 }

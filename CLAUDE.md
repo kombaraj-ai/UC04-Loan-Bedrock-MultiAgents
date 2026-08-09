@@ -31,7 +31,7 @@ kept only for historical reference - do not treat it as current design.
 ### Terraform (run from `terraform/`)
 
 ```bash
-# One-time per AWS account: creates the remote state bucket/lock table
+# One-time per AWS account: creates the remote state bucket (locking is via S3 use_lockfile, no DynamoDB table)
 cd terraform/bootstrap && terraform init && terraform apply -var="project_name=smartloan"
 # copy the printed outputs into terraform/environments/<env>.backend.hcl
 
